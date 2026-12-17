@@ -1000,6 +1000,50 @@ body.walk-mobile #zoomPanel #zoomOutBtn { display:none !important; }
 }
 #walkIntro #walkIntroOk:active { background:#3c733c; }
 
+/* ── Тач-устройства: :hover «залипает» после касания ────────────────────
+   На телефонах после тапа кнопка остаётся в hover-состоянии (меняет цвет
+   фона/текста), пока не коснёшься другого места. Возвращаем кнопкам
+   цитат, подсказок и поздравлений их обычные цвета, а глобальный
+   hover-фильтр отключаем — отклик на нажатие даёт :active. */
+@media (hover: none), (pointer: coarse) {
+  button:hover { filter:none; }
+  #quotePanel .quote-btn:hover { background:white; color:#38be0f; }
+  #quotePanel .quote-btn2:hover { background:#38be0f; color:white; }
+  #quotePanel .quote-close:hover { background:transparent; }
+  #quotePanel .quote-close:hover::before,
+  #quotePanel .quote-close:hover::after { background:#6a685e; }
+  #modeModal .mode-btn.learn:hover { background:#38be0f; color:#fff; }
+  #modeModal .mode-btn.self:hover { background:#fff; color:#38be0f; }
+  #tutorialHint .hint-toggle:hover { background:rgba(56,190,15,0.12); }
+  #tutorialHint .hint-next:hover { background:#38be0f; color:#fff; }
+  #tutorialHint .hint-back:hover:not(:disabled) { background:#fff; color:#369619; }
+  #congratsModal .cong-btn:hover { background:#38be0f; color:#fff; }
+  #congratsModal .cong-btn.ghost:hover { background:#fff; color:#38be0f; }
+  .tab:hover { color:#000; }
+  .tab.active:hover { color:#fff; }
+  .del-btn:hover { background:#a53a3a; }
+  .cg.lit .del-btn:hover { background:#af2929; }
+}
+/* Дубль для html.mobile: если браузер в «режиме для ПК» отдаёт hover:hover,
+   класс .mobile всё равно включает тач-поведение */
+html.mobile button:hover { filter:none; }
+html.mobile #quotePanel .quote-btn:hover { background:white; color:#38be0f; }
+html.mobile #quotePanel .quote-btn2:hover { background:#38be0f; color:white; }
+html.mobile #quotePanel .quote-close:hover { background:transparent; }
+html.mobile #quotePanel .quote-close:hover::before,
+html.mobile #quotePanel .quote-close:hover::after { background:#6a685e; }
+html.mobile #modeModal .mode-btn.learn:hover { background:#38be0f; color:#fff; }
+html.mobile #modeModal .mode-btn.self:hover { background:#fff; color:#38be0f; }
+html.mobile #tutorialHint .hint-toggle:hover { background:rgba(56,190,15,0.12); }
+html.mobile #tutorialHint .hint-next:hover { background:#38be0f; color:#fff; }
+html.mobile #tutorialHint .hint-back:hover:not(:disabled) { background:#fff; color:#369619; }
+html.mobile #congratsModal .cong-btn:hover { background:#38be0f; color:#fff; }
+html.mobile #congratsModal .cong-btn.ghost:hover { background:#fff; color:#38be0f; }
+html.mobile .tab:hover { color:#000; }
+html.mobile .tab.active:hover { color:#fff; }
+html.mobile .del-btn:hover { background:#a53a3a; }
+html.mobile .cg.lit .del-btn:hover { background:#af2929; }
+
 </style>
 </head>
 <body>
@@ -2311,6 +2355,37 @@ document.addEventListener('fullscreenchange', updateFullscreenIcon);
 document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
 if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) {
   fullscreenBtn.style.display = 'none';
+}
+
+// Полный экран при входе в прогулку на мобильном (вызывается из клика —
+// жест пользователя есть, поэтому браузер разрешает запрос)
+function enterWalkFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || el.webkitFullscreenElement) return;
+  try {
+    if (el.requestFullscreen) {
+      const p = el.requestFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    }
+  } catch (e) {}
+}
+
+// Выключить полноэкранный режим при выходе из прогулки
+function exitWalkFullscreen() {
+  if (!document.fullscreenElement && !document.documentElement.webkitFullscreenElement &&
+      !document.webkitFullscreenElement) return;
+  try {
+    if (document.exitFullscreen) {
+      const p = document.exitFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    } else if (document.msExitFullscreen) {
+      document.msExitFullscreen();
+    }
+  } catch (e) {}
 }
 
 // Отдельный обработчик колеса мыши для зума (работает всегда)
@@ -7127,9 +7202,9 @@ function enterWalk() {
   zoomInBtn.style.display = 'none';
   zoomOutBtn.style.display = 'none';
   // Раскладка фасада даёт центр двери — встаём на дорожку перед ней.
-  // 5 м от стены дома: внизу дом не «нависает» над камерой, но и не далеко
+  // 7 м от стены дома: дом виден целиком и не «нависает» над камерой
   const f = houseFacadeLayout();
-  let x = f.doorC, z = Math.min(plot.d / 2 - 1, P.d / 2 + 5);
+  let x = f.doorC, z = Math.min(plot.d / 2 - 1, P.d / 2 + 7);
   // если в точке стоит препятствие — отходим от дома к границе участка
   for (let i = 0; i < 12 && walkBlocked(x, z); i++) z = Math.min(plot.d / 2 - 1, z + 1);
   WALK.yaw = 0;                       // лицом к дому (дом со стороны -Z от нас)
@@ -7150,6 +7225,11 @@ walkHint.style.display = '';
     ? 'Джойстик слева — идти &nbsp;·&nbsp; Свайп по экрану — осмотреться &nbsp;·&nbsp; 🏃 — бежать &nbsp;·&nbsp; Space — сетка &nbsp;·&nbsp; Esc / Выйти — выход'
     : 'Кнопки W A S D — идти &nbsp;·&nbsp; Shift — быстрее &nbsp;·&nbsp; Space — сетка &nbsp;·&nbsp; ЛКМ — захватить курсор &nbsp;·&nbsp; ПКМ — отпустить курсор &nbsp;·&nbsp; Esc — Выйти';
 setWalkMobileVisible(true);
+  // На мобильном при входе в прогулку — полноэкранный режим.
+  // Запоминаем, был ли он уже включён: при выходе из прогулки выключим
+  // его, только если мы сами его включили.
+  WALK.fsBefore = !!(document.fullscreenElement || document.documentElement.webkitFullscreenElement);
+  if (IS_TOUCH) enterWalkFullscreen();
   showWalkIntro();
   Sfx.walkEnter();
   // Плавный спуск с орбиты на уровень глаз.
@@ -7180,6 +7260,10 @@ walkHint.style.display = 'none';
   walkBtn.style.background = '#4a6a4ad9';
   setWalkMobileVisible(false);
   hideWalkIntro();
+  // Если полный экран не был включён до входа в прогулку — выключаем его,
+  // когда выходим из прогулки (на мобильном мы включили его сами).
+  if (!WALK.fsBefore) exitWalkFullscreen();
+  WALK.fsBefore = false;
   restoreWalkUI();
   Sfx.walkExit();
   // Плавный подъём с уровня глаз обратно на орбиту
